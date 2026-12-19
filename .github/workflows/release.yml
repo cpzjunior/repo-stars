@@ -1,0 +1,50 @@
+name: Release
+
+# Push a tag like v1.0.0 to test and create a GitHub release.
+# The tag must match ModuleVersion in src/RepoStars/RepoStars.psd1.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  test-macos:
+    name: macos-latest / pwsh
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Test
+        shell: pwsh
+        run: ./build/test.ps1
+
+  release:
+    needs: test-macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check version
+        shell: pwsh
+        run: |
+          $manifest = Import-PowerShellDataFile ./src/RepoStars/RepoStars.psd1
+          $tag = $env:GITHUB_REF_NAME.TrimStart('v')
+          if ($manifest.ModuleVersion -ne $tag) {
+            throw "Tag v$tag does not match ModuleVersion $($manifest.ModuleVersion) in src/RepoStars/RepoStars.psd1"
+          }
+
+      - name: Test
+        shell: pwsh
+        run: ./build/test.ps1
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp LICENSE README.md src/RepoStars/
+          (cd src && zip -r "../dist/RepoStars-${GITHUB_REF_NAME}.zip" RepoStars)
+          gh release create "$GITHUB_REF_NAME" "dist/RepoStars-${GITHUB_REF_NAME}.zip" --title "$GITHUB_REF_NAME" --generate-notes

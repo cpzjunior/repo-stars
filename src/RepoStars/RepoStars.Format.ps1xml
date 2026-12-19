@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>RepoStars.Star</Name>
+      <ViewSelectedBy>
+        <TypeName>RepoStars.Star</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Language</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Stars</Label><Width>7</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>StarredAt</Label><Width>10</Width></TableColumnHeader>
+          <TableColumnHeader><Label>PushedAt</Label><Width>10</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Archived</Label><Width>8</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Language</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Stars</PropertyName></TableColumnItem>
+              <TableColumnItem><ScriptBlock>if ($_.StarredAt) { $_.StarredAt.ToString('yyyy-MM-dd') }</ScriptBlock></TableColumnItem>
+              <TableColumnItem><ScriptBlock>if ($_.PushedAt) { $_.PushedAt.ToString('yyyy-MM-dd') }</ScriptBlock></TableColumnItem>
+              <TableColumnItem><ScriptBlock>if ($_.Archived) { 'yes' }</ScriptBlock></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>
