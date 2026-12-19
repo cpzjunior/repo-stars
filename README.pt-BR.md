@@ -76,6 +76,25 @@ Export-GitHubStar octocat -Path recentes.md -FromDate 2026-12-01
 
 Um arquivo existente só é substituído com `-Force`. No CSV, descrições que uma planilha poderia executar como fórmula começam com apóstrofo.
 
+## Exemplo: encontrar stars que faltam na sua lista
+
+Se você mantém uma lista de links, como favoritos ou uma lista "awesome" em Markdown, dá para descobrir quais repositórios estrelados ainda não estão nela:
+
+```powershell
+# Repositórios que já estão na lista
+$links = Get-ChildItem ./my-links -Recurse -Include *.md, *.txt |
+    Select-String 'github\.com/([\w.-]+/[\w.-]+)' -AllMatches |
+    ForEach-Object { $_.Matches } |
+    ForEach-Object { $_.Groups[1].Value -replace '(\.git|\.)$' }
+
+# Stars que não estão na lista, uma URL por linha
+$stars = Get-GitHubStar octocat
+$missing = @($stars | Where-Object Name -notin $links)
+$missing | Export-GitHubStar -Path missing.txt
+```
+
+A comparação ignora maiúsculas e minúsculas. Um repositório renomeado depois de entrar na lista pode aparecer como faltante, porque a lista ainda tem o nome antigo.
+
 ## Limite de requisições
 
 Cada requisição traz até 100 stars. Assim, 1.000 stars gastam 10 das 60 requisições por hora. Para evitar um bloqueio, o módulo:
