@@ -1,0 +1,14 @@
+{
+  "name": "repo-stars",
+  "description": "Claude Code plugin for the RepoStars PowerShell module",
+  "owner": {
+    "name": "Carlos Zanoveli"
+  },
+  "plugins": [
+    {
+      "name": "repo-stars",
+      "source": "./plugins/repo-stars",
+      "description": "List, filter and export GitHub stars with the RepoStars PowerShell module"
+    }
+  ]
+}

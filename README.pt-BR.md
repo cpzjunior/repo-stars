@@ -12,12 +12,25 @@ Sem token e sem dependências. Funciona no Windows PowerShell 5.1 e no PowerShel
 
 ## Instalação
 
+Baixe o `RepoStars-v<versão>.zip` nos [releases](https://github.com/cpzjunior/repo-stars/releases) e extraia na pasta de módulos do seu usuário. Depois disso, o módulo carrega sozinho quando um comando é usado:
+
+```powershell
+$zip = "$HOME\Downloads\RepoStars-v1.1.0.zip"
+Unblock-File $zip   # só no Windows: remove a marca de arquivo baixado da internet
+$modules = ($env:PSModulePath -split [System.IO.Path]::PathSeparator)[0]
+Expand-Archive $zip -DestinationPath $modules
+```
+
+Para atualizar, remova antes a pasta `RepoStars` de lá. O Windows PowerShell 5.1 e o PowerShell 7 usam pastas diferentes, então repita a instalação em cada um que você usa.
+
+Ou use direto do código-fonte, importando em cada sessão:
+
 ```powershell
 git clone https://github.com/cpzjunior/repo-stars.git
 Import-Module ./repo-stars/src/RepoStars
 ```
 
-O módulo precisa ser importado em cada sessão. No Windows, se a política de execução impedir o carregamento:
+No Windows, se a política de execução impedir o carregamento:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
@@ -25,14 +38,29 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 
 ## Uso
 
+| Comando | O que faz |
+|---|---|
+| `ghs cpzjunior` | Lista as stars de um usuário (`Get-GitHubStar`) |
+| `ghx cpzjunior stars.csv` | Salva em um arquivo (`Export-GitHubStar`) |
+| `ghs` | Lista as **suas** stars |
+| `ghx stars.csv` | Salva as **suas** stars |
+
+Os dois últimos precisam do seu nome de usuário, definido uma vez no perfil do PowerShell (`$PROFILE`):
+
+```powershell
+$env:REPOSTARS_USER = 'cpzjunior'
+```
+
+Os filtros também têm atalhos de uma letra: `-f` (`-FromDate`), `-a` (`-Archived`), `-i` (`-InactiveSince`) e `-s` (`-StartPage`).
+
 Leia as stars uma vez, guarde em uma variável e use quantas vezes quiser. Só a primeira linha faz requisições:
 
 ```powershell
-$stars = Get-GitHubStar octocat
+$stars = ghs cpzjunior
 
-$stars | Export-GitHubStar -Path stars.csv
-$stars | Export-GitHubStar -Path stars.md
-$stars | Export-GitHubStar -Path stars.txt
+$stars | ghx stars.csv
+$stars | ghx stars.md
+$stars | ghx stars.txt
 $stars | Where-Object Language -eq 'Go'
 $stars | Where-Object Topics -contains 'cli'
 ```
@@ -43,7 +71,7 @@ Lista as stars públicas de um usuário, das mais recentes para as mais antigas.
 
 | Parâmetro | Descrição |
 |---|---|
-| `-User` | Nome do usuário no GitHub. |
+| `-User` | Nome do usuário no GitHub. O padrão é `REPOSTARS_USER`. |
 | `-FromDate` | Só repositórios estrelados a partir desta data. A busca termina antes e gasta menos requisições. |
 | `-Archived` | Só repositórios arquivados. |
 | `-InactiveSince` | Só repositórios sem push desde esta data. |
@@ -52,10 +80,10 @@ Lista as stars públicas de um usuário, das mais recentes para as mais antigas.
 Os filtros podem ser combinados. Cada objeto contém `Name`, `Url`, `Description`, `Language`, `Topics`, `License`, `Stars`, `StarredAt`, `PushedAt` e `Archived`. As datas estão no horário local.
 
 ```powershell
-Get-GitHubStar octocat -FromDate 2026-12-01
-Get-GitHubStar octocat -Archived
-Get-GitHubStar octocat -InactiveSince (Get-Date).AddYears(-2)
-Get-GitHubStar octocat | ConvertTo-Json
+ghs cpzjunior -f 2026-12-01
+ghs cpzjunior -a
+ghs cpzjunior -i (Get-Date).AddYears(-2)
+ghs cpzjunior | ConvertTo-Json
 ```
 
 ### `Export-GitHubStar`
@@ -71,7 +99,7 @@ Salva as stars em um arquivo. A extensão define o formato:
 Recebe a saída de `Get-GitHubStar`, ou um nome de usuário e os mesmos filtros:
 
 ```powershell
-Export-GitHubStar octocat -Path recentes.md -FromDate 2026-12-01
+ghx cpzjunior recentes.md -f 2026-12-01
 ```
 
 Um arquivo existente só é substituído com `-Force`. No CSV, descrições que uma planilha poderia executar como fórmula começam com apóstrofo.
@@ -88,9 +116,9 @@ $links = Get-ChildItem ./my-links -Recurse -Include *.md, *.txt |
     ForEach-Object { $_.Groups[1].Value -replace '(\.git|\.)$' }
 
 # Stars que não estão na lista, uma URL por linha
-$stars = Get-GitHubStar octocat
+$stars = ghs cpzjunior
 $missing = @($stars | Where-Object Name -notin $links)
-$missing | Export-GitHubStar -Path missing.txt
+$missing | ghx missing.txt
 ```
 
 A comparação ignora maiúsculas e minúsculas. Um repositório renomeado depois de entrar na lista pode aparecer como faltante, porque a lista ainda tem o nome antigo.
@@ -112,12 +140,12 @@ Quando para, o comando devolve um erro, e nunca uma lista parcial, a menos que `
 O máximo prático é de **5.500 stars** (55 páginas) por hora. Com `-StartPage`, uma lista maior é lida em partes: o comando devolve o que couber no limite e informa onde continuar.
 
 ```powershell
-$stars = @(Get-GitHubStar octocat -StartPage 1)
+$stars = @(ghs cpzjunior -s 1)
 # WARNING: Read pages 1 to 55 of 80. Continue after 2026-12-19 19:40:00 with -StartPage 56.
 
 # Depois desse horário, começando uma página antes:
-$stars += @(Get-GitHubStar octocat -StartPage 55)
-$stars | Sort-Object Url -Unique | Export-GitHubStar -Path stars.csv
+$stars += @(ghs cpzjunior -s 55)
+$stars | Sort-Object Url -Unique | ghx stars.csv
 ```
 
 Para fechar o PowerShell entre as partes, salve cada uma em um arquivo, como `stars-1.txt` e `stars-2.txt`.
@@ -138,6 +166,17 @@ Para fechar o PowerShell entre as partes, salve cada uma em um arquivo, como `st
 - Não há telemetria.
 
 O código é curto e pode ser lido por inteiro em [`src/RepoStars`](src/RepoStars).
+
+## Plugin para o Claude Code
+
+Este repositório também é um marketplace de plugins do [Claude Code](https://code.claude.com). O plugin `repo-stars` ensina o Claude a usar o módulo em pedidos como "quais das minhas stars foram arquivadas?" ou "exporta minhas stars em Markdown", respeitando o limite de requisições. O módulo precisa estar instalado, como descrito acima.
+
+```
+/plugin marketplace add cpzjunior/repo-stars
+/plugin install repo-stars@repo-stars
+```
+
+A skill também pode ser chamada direto com `/repo-stars:stars`.
 
 ## Testes
 

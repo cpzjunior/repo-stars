@@ -1,6 +1,6 @@
 @{
     RootModule           = 'RepoStars.psm1'
-    ModuleVersion        = '1.0.0'
+    ModuleVersion        = '1.1.0'
     GUID                 = 'ac912881-0e9a-4216-bd32-4e3af6775ecc'
     Author               = 'Carlos Zanoveli'
     Copyright            = '(c) 2026 Carlos Zanoveli. Licensed under the MIT License.'
@@ -11,7 +11,7 @@
     FunctionsToExport    = @('Get-GitHubStar', 'Export-GitHubStar')
     CmdletsToExport      = @()
     VariablesToExport    = @()
-    AliasesToExport      = @()
+    AliasesToExport      = @('ghs', 'ghx')
     PrivateData          = @{
         PSData = @{
             Tags       = @('github', 'stars', 'export', 'csv', 'markdown')

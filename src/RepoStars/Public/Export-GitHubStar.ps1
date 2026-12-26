@@ -15,7 +15,7 @@ function Export-GitHubStar {
         Returns the created file. No file is created when there are no stars.
 
     .PARAMETER User
-        GitHub user name.
+        GitHub user name. Defaults to $env:REPOSTARS_USER.
 
     .PARAMETER InputObject
         Stars returned by Get-GitHubStar.
@@ -40,43 +40,52 @@ function Export-GitHubStar {
         Replaces an existing file.
 
     .EXAMPLE
-        Export-GitHubStar octocat -Path stars.csv
+        Export-GitHubStar cpzjunior -Path stars.csv
 
         Saves every star as CSV.
 
     .EXAMPLE
-        $stars = Get-GitHubStar octocat
-        $stars | Export-GitHubStar -Path stars.md
-        $stars | Export-GitHubStar -Path stars.txt
+        ghx stars.csv
+
+        Same as above, for the user in $env:REPOSTARS_USER.
+
+    .EXAMPLE
+        $stars = Get-GitHubStar cpzjunior
+        $stars | ghx stars.md
+        $stars | ghx stars.txt
 
         Reads the stars once and saves two formats.
     #>
+    [Alias('ghx')]
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'User')]
     [OutputType([System.IO.FileInfo])]
     param(
-        [Parameter(Mandatory, Position = 0, ParameterSetName = 'User')]
+        [Parameter(Position = 0)]
         [string]$User,
 
         [Parameter(Mandatory, ValueFromPipeline, ParameterSetName = 'InputObject')]
         [PSTypeName('RepoStars.Star')]
         [object]$InputObject,
 
-        [Parameter(Mandatory, Position = 1, ParameterSetName = 'User')]
-        [Parameter(Mandatory, Position = 0, ParameterSetName = 'InputObject')]
+        [Parameter(Position = 1)]
         [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter(ParameterSetName = 'User')]
+        [Alias('f')]
         [datetime]$FromDate,
 
         [Parameter(ParameterSetName = 'User')]
+        [Alias('a')]
         [switch]$Archived,
 
         [Parameter(ParameterSetName = 'User')]
+        [Alias('i')]
         [datetime]$InactiveSince,
 
         [Parameter(ParameterSetName = 'User')]
         [ValidateRange(1, 100000)]
+        [Alias('s')]
         [int]$StartPage,
 
         [switch]$Force
@@ -84,6 +93,15 @@ function Export-GitHubStar {
 
     begin {
         $ErrorActionPreference = 'Stop'
+
+        # "ghx stars.csv" gives only the file. A user name never has a dot.
+        if (-not $Path -and $User -like '*.*') {
+            $Path = $User
+            $User = ''
+        }
+        if (-not $Path) { throw 'No file given. Use a path ending in .csv, .md, or .txt.' }
+        $piped = $MyInvocation.ExpectingInput
+        if ($piped -and $User) { throw 'Give a user name or stars from the pipeline, not both.' }
 
         # Everything about the file is checked before any request is spent.
         $file = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Path)
@@ -104,8 +122,10 @@ function Export-GitHubStar {
     end {
         if (-not $proceed) { return }
 
-        if ($PSCmdlet.ParameterSetName -eq 'User') {
-            $query = @{ User = $User }
+        # An empty pipeline, such as a filter without results, is not a request for the default user.
+        if ($PSCmdlet.ParameterSetName -eq 'User' -and -not $piped) {
+            $query = @{}
+            if ($User) { $query.User = $User }
             foreach ($name in 'FromDate', 'Archived', 'InactiveSince', 'StartPage') {
                 if ($PSBoundParameters.ContainsKey($name)) { $query[$name] = $PSBoundParameters[$name] }
             }

@@ -1,0 +1,18 @@
+{
+  "name": "repo-stars",
+  "description": "Teaches Claude to list, filter and export the public GitHub stars of a user with the RepoStars PowerShell module, without a token and within the GitHub request limit.",
+  "author": {
+    "name": "Carlos Zanoveli"
+  },
+  "homepage": "https://github.com/cpzjunior/repo-stars",
+  "repository": "https://github.com/cpzjunior/repo-stars",
+  "license": "MIT",
+  "keywords": [
+    "github",
+    "stars",
+    "powershell",
+    "export",
+    "csv",
+    "markdown"
+  ]
+}

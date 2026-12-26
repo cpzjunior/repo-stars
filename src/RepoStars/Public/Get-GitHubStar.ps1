@@ -16,7 +16,7 @@ function Get-GitHubStar {
         without new requests.
 
     .PARAMETER User
-        GitHub user name.
+        GitHub user name. Defaults to $env:REPOSTARS_USER.
 
     .PARAMETER FromDate
         Only repositories starred on or after this date (local time). The
@@ -37,47 +37,62 @@ function Get-GitHubStar {
         or skipped. Start one page earlier and remove the duplicates.
 
     .EXAMPLE
-        $stars = Get-GitHubStar octocat
+        $stars = Get-GitHubStar cpzjunior
 
         Stores every star, to be used several times.
 
     .EXAMPLE
-        Get-GitHubStar octocat -FromDate 2026-12-01
+        ghs
+
+        Same as Get-GitHubStar, for the user in $env:REPOSTARS_USER.
+
+    .EXAMPLE
+        Get-GitHubStar cpzjunior -FromDate 2026-12-01
 
         Repositories starred since December 1, 2026.
 
     .EXAMPLE
-        Get-GitHubStar octocat -InactiveSince (Get-Date).AddYears(-2)
+        Get-GitHubStar cpzjunior -InactiveSince (Get-Date).AddYears(-2)
 
         Repositories without a push in the last two years.
 
     .EXAMPLE
-        $stars = @(Get-GitHubStar octocat -StartPage 1)
-        $stars += @(Get-GitHubStar octocat -StartPage 55)
+        $stars = @(Get-GitHubStar cpzjunior -StartPage 1)
+        $stars += @(Get-GitHubStar cpzjunior -StartPage 55)
         $stars = $stars | Sort-Object Url -Unique
 
         Reads a list of more than 5,500 stars in two parts, one hour apart.
     #>
     [CmdletBinding()]
+    [Alias('ghs')]
     [OutputType('RepoStars.Star')]
     param(
-        [Parameter(Mandatory, Position = 0)]
+        [Parameter(Position = 0)]
         [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]{0,99}\z')]
         [string]$User,
 
+        [Alias('f')]
         [datetime]$FromDate,
 
+        [Alias('a')]
         [switch]$Archived,
 
+        [Alias('i')]
         [datetime]$InactiveSince,
 
         [ValidateRange(1, 100000)]
+        [Alias('s')]
         [int]$StartPage = 1
     )
 
     # With -ErrorAction SilentlyContinue, "throw" would not stop the loop below
     # and the rate limit protection would be ignored.
     $ErrorActionPreference = 'Stop'
+
+    if (-not $PSBoundParameters.ContainsKey('User')) {
+        if (-not $env:REPOSTARS_USER) { throw 'No user given. Use a GitHub user name, or set $env:REPOSTARS_USER.' }
+        $User = $env:REPOSTARS_USER   # the pattern above is checked here too
+    }
 
     $hasFromDate = $PSBoundParameters.ContainsKey('FromDate')
     $hasInactiveSince = $PSBoundParameters.ContainsKey('InactiveSince')

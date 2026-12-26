@@ -49,7 +49,19 @@ AfterAll {
 
 Describe 'Module' {
     It 'exports exactly the public commands' {
-        (Get-Command -Module RepoStars).Name | Sort-Object | Should -Be @('Export-GitHubStar', 'Get-GitHubStar')
+        (Get-Command -Module RepoStars -CommandType Function).Name | Sort-Object | Should -Be @('Export-GitHubStar', 'Get-GitHubStar')
+    }
+
+    It 'has short aliases' {
+        (Get-Alias -Name ghs).ResolvedCommandName | Should -Be 'Get-GitHubStar'
+        (Get-Alias -Name ghx).ResolvedCommandName | Should -Be 'Export-GitHubStar'
+        foreach ($command in 'Get-GitHubStar', 'Export-GitHubStar') {
+            $parameters = (Get-Command $command).Parameters
+            $parameters['FromDate'].Aliases | Should -Contain 'f'
+            $parameters['Archived'].Aliases | Should -Contain 'a'
+            $parameters['InactiveSince'].Aliases | Should -Contain 'i'
+            $parameters['StartPage'].Aliases | Should -Contain 's'
+        }
     }
 
     It 'has a valid manifest' {
@@ -117,6 +129,44 @@ Describe 'Get-GitHubStar' {
     It 'reports an unknown user' {
         Set-FakeApi -Failure @{ StatusCode = 404; Headers = @{}; Content = '{}' }
         { Get-GitHubStar nobody } | Should -Throw '*not found*'
+    }
+}
+
+Describe 'Default user' {
+    BeforeAll { $savedUser = $env:REPOSTARS_USER }
+    BeforeEach {
+        $env:REPOSTARS_USER = 'me'
+        Set-FakeApi -Pages @(, @(New-ApiStar 'a/one'))
+    }
+    AfterAll { $env:REPOSTARS_USER = $savedUser }
+
+    It 'is used when no name is given' {
+        (ghs).Name | Should -Be 'a/one'
+        $global:FakeApi.Calls[1] | Should -BeLike '*/users/me/starred*'
+        $file = ghx (Join-Path $TestDrive 'default.txt')
+        [System.IO.File]::ReadAllLines($file.FullName) | Should -Be 'https://github.com/a/one'
+    }
+
+    It 'gives way to a name' {
+        $null = ghs someone
+        $global:FakeApi.Calls[1] | Should -BeLike '*/users/someone/starred*'
+        $null = ghx someone (Join-Path $TestDrive 'named.txt')
+        $global:FakeApi.Calls[3] | Should -BeLike '*/users/someone/starred*'
+    }
+
+    It 'fails without a request when it is missing or invalid' {
+        $env:REPOSTARS_USER = $null
+        { ghs } | Should -Throw '*REPOSTARS_USER*'
+        $env:REPOSTARS_USER = '../x'
+        { ghs } | Should -Throw
+        $global:FakeApi.Calls.Count | Should -Be 0
+    }
+
+    It 'is not used for an empty pipeline' {
+        $path = Join-Path $TestDrive 'empty.txt'
+        @() | Export-GitHubStar -Path $path -WarningAction SilentlyContinue
+        Test-Path -LiteralPath $path | Should -BeFalse
+        $global:FakeApi.Calls.Count | Should -Be 0
     }
 }
 
@@ -257,6 +307,20 @@ Describe 'Export-GitHubStar' {
         $file = Export-GitHubStar someone -Path (Join-Path $folder 's.TXT')
         [System.IO.File]::ReadAllBytes($file.FullName)[0] | Should -Be ([byte][char]'h')
         [System.IO.File]::ReadAllLines($file.FullName) | Should -Be @('https://github.com/a/one', 'https://github.com/a/two')
+    }
+
+    It 'takes only the file name when the stars come from the pipeline' {
+        $stars = Get-GitHubStar someone
+        $calls = $global:FakeApi.Calls.Count
+        $file = $stars | ghx (Join-Path $folder 's.txt')
+        [System.IO.File]::ReadAllLines($file.FullName).Count | Should -Be 2
+        { $stars | ghx someone (Join-Path $folder 't.txt') } | Should -Throw '*not both*'
+        $global:FakeApi.Calls.Count | Should -Be $calls
+    }
+
+    It 'fails without asking when there is no file' {
+        { ghx someone } | Should -Throw '*No file given*'
+        $global:FakeApi.Calls.Count | Should -Be 0
     }
 
     It 'exports several formats from one search' {

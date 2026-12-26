@@ -24,4 +24,4 @@ foreach ($file in @($privateFiles + $publicFiles)) {
     }
 }
 
-Export-ModuleMember -Function $publicFiles.BaseName
+Export-ModuleMember -Function $publicFiles.BaseName -Alias 'ghs', 'ghx'
